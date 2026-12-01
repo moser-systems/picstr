@@ -595,7 +595,7 @@ Every property can also be set as an environment variable. See the [README](../R
 | `test.yml` | every push and pull request | `./mvnw test` on Java 25; JaCoCo coverage comment on PRs (NFR-07) |
 | `container.yml` | push to `main`, tags `v*` | Builds `Dockerfile.multistage` for amd64 and arm64 and pushes to `ghcr.io/moser-systems/picstr`. Tags: branch name (`main`), `{{version}}`, `{{major}}.{{minor}}` (and `latest` on version tags). |
 
-Dependabot keeps Maven, npm, Docker and GitHub Actions dependencies up to date.
+The Renovate GitHub app keeps Maven, npm, Docker and GitHub Actions dependencies up to date.
 
 ---
 
