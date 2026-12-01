@@ -174,6 +174,32 @@ class PhotoSearchRepositoryTest {
         assertThat(photoRepository.findFirstBySha256("b".repeat(64))).isEmpty();
     }
 
+    @Test
+    void backfillOnlySetsFileColumnsOfPhotosWithoutHash() {
+        var old = dated("old.jpg", null, Instant.now());
+        old.setDescription("edited meanwhile");
+        var hashed = dated("hashed.jpg", null, Instant.now());
+        hashed.setSha256("h".repeat(64));
+        var processing = dated("processing.jpg", null, Instant.now());
+        processing.setProcessingStatus(io.picstr.app.model.ProcessingStatus.PROCESSING);
+        entityManager.flush();
+
+        assertThat(photoRepository.findBySha256IsNullAndProcessingStatusNot(io.picstr.app.model.ProcessingStatus.PROCESSING))
+                .extracting(Photo::getOriginalFilename).contains("old.jpg").doesNotContain("hashed.jpg", "processing.jpg");
+
+        var json = "{\"Exif SubIFD\":{\"Date/Time Original\":\"2024:05:17 14:30:00\"}}";
+        assertThat(photoRepository.backfillFileMetadata(old.getId(), "a".repeat(64), LocalDateTime.of(2024, 5, 17, 14, 30), json)).isOne();
+        assertThat(photoRepository.backfillFileMetadata(hashed.getId(), "b".repeat(64), null, null)).isZero();
+        entityManager.clear();
+
+        var reloaded = photoRepository.findById(old.getId()).orElseThrow();
+        assertThat(reloaded.getSha256()).isEqualTo("a".repeat(64));
+        assertThat(reloaded.getTakenAt()).isEqualTo(LocalDateTime.of(2024, 5, 17, 14, 30));
+        assertThat(reloaded.getMetadataJson()).contains("Date/Time Original");
+        assertThat(reloaded.getDescription()).isEqualTo("edited meanwhile");
+        assertThat(photoRepository.findById(hashed.getId()).orElseThrow().getSha256()).isEqualTo("h".repeat(64));
+    }
+
     private Photo dated(String filename, LocalDateTime takenAt, Instant uploadedAt) {
         var photo = new Photo();
         photo.setOriginalFilename(filename);
