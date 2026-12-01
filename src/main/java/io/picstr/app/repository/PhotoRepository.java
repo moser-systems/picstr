@@ -40,6 +40,9 @@ public interface PhotoRepository extends JpaRepository<Photo, Long>, JpaSpecific
 
 	Optional<Photo> findByInternalFilename(String internalFilename);
 
+	/** Active or archived photo with this file hash. */
+	Optional<Photo> findFirstBySha256(String sha256);
+
 	List<Photo> findByProcessingStatus(ProcessingStatus processingStatus);
 
 	boolean existsByInternalFilenameInAndDeleteDateIsNotNull(Collection<String> internalFilenames);

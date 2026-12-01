@@ -103,6 +103,39 @@ class PhotoServiceUploadValidationTest {
         verifyNoInteractions(thumbnailService);
     }
 
+    @Test
+    void upload_rejectsAFileThatIsAlreadyStoredBeforeWritingToStorage() throws Exception {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(new Category("other")));
+        var bytes = tinyJpeg();
+        var existing = new io.picstr.app.model.Photo();
+        existing.setId(12L);
+        existing.setDeleteDate(java.time.Instant.now());
+        when(photoRepository.findFirstBySha256(PhotoService.sha256(bytes))).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> photoService.upload(new MockMultipartFile("images", "again.jpg", "image/jpeg", bytes),
+                form("1", List.of())))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Already uploaded as photo #12 (archived)");
+
+        verifyNoInteractions(storageService, thumbnailService);
+        org.mockito.Mockito.verify(photoRepository, org.mockito.Mockito.never())
+                .save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void upload_keepsHashCaptureTimeAndMetadata() throws Exception {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(new Category("other")));
+        when(photoRepository.save(org.mockito.ArgumentMatchers.any(io.picstr.app.model.Photo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        var bytes = ImageMetadataTest.jpegWithDateTimeOriginal("2024:05:17 14:30:00");
+
+        var photo = photoService.upload(new MockMultipartFile("images", "exif.jpg", "image/jpeg", bytes), form("1", List.of()));
+
+        assertThat(photo.getSha256()).hasSize(64).isEqualTo(PhotoService.sha256(bytes));
+        assertThat(photo.getTakenAt()).isEqualTo(java.time.LocalDateTime.of(2024, 5, 17, 14, 30));
+        assertThat(photo.getMetadataJson()).contains("Date/Time Original");
+    }
+
     /** Real image bytes, so metadata extraction works; the name and type claim HEIC to check nothing is converted. */
     private static byte[] tinyJpeg() throws java.io.IOException {
         var out = new java.io.ByteArrayOutputStream();

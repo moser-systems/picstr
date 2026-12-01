@@ -2,10 +2,12 @@ package io.picstr.app.service;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -13,11 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import com.drew.imaging.ImageMetadataReader;
 import com.drew.imaging.ImageProcessingException;
-import com.drew.lang.GeoLocation;
-import com.drew.metadata.Metadata;
-import com.drew.metadata.exif.GpsDirectory;
 import io.picstr.app.form.UploadForm;
 import io.picstr.app.form.PhotoSearchForm;
 import io.picstr.app.form.PhotoUpdateForm;
@@ -69,7 +67,8 @@ public class PhotoService {
     /**
      * Stores one image with the shared metadata of the form (category, tags, description, coordinates).
      * Coordinates from the image's EXIF GPS data take precedence over the form's. The form is not modified,
-     * so it can be reused for the next image of a bulk upload.
+     * so it can be reused for the next image of a bulk upload. A file that is already stored (same SHA-256,
+     * active or archived) is rejected with an {@link IllegalArgumentException} naming the existing photo.
      */
     @Transactional
     public Photo upload(MultipartFile file, UploadForm form) {
@@ -91,11 +90,21 @@ public class PhotoService {
         var originalFilename = StringUtils.hasText(file.getOriginalFilename()) ? file.getOriginalFilename() : "capture.jpg";
         var storageKey = UUID.randomUUID() + getFileExtension(originalFilename);
         byte[] imageBytes;
+        String sha256;
+        ImageMetadata metadata;
 
         try (var inputStream = file.getInputStream()) {
             imageBytes = inputStream.readAllBytes();
+            sha256 = sha256(imageBytes);
+            var duplicate = photoRepository.findFirstBySha256(sha256);
+            if (duplicate.isPresent()) {
+                var existing = duplicate.get();
+                throw new IllegalArgumentException("Already uploaded as photo #" + existing.getId()
+                        + (existing.getDeleteDate() != null ? " (archived)" : ""));
+            }
 
-            var geolocation = this.readGeoLocation(new ByteArrayInputStream(imageBytes));
+            metadata = ImageMetadata.read(imageBytes);
+            var geolocation = metadata.location();
             if (geolocation != null) {
                 log.info("GeoLocation extracted from image: lat={}, lon={}", geolocation.getLatitude(), geolocation.getLongitude());
                 // Match the column scale (DECIMAL(10,7))
@@ -115,24 +124,18 @@ public class PhotoService {
         photo.setInternalFilename(storageKey);
         photo.setContentType(contentType);
         photo.setSizeBytes(imageBytes.length);
+        photo.setSha256(sha256);
         photo.setProcessingStatus(ProcessingStatus.PROCESSING);
         photo.setDescription(normalizeDescription(form.getDescription()));
         photo.setLatitude(latitude);
         photo.setLongitude(longitude);
+        photo.setTakenAt(metadata.takenAt());
+        photo.setMetadataJson(metadata.json());
         photo.setCategory(category);
         photo.setTags(tags);
         var saved = photoRepository.save(photo);
         eventPublisher.publishEvent(new PhotoUploadedEvent(saved.getId()));
         return saved;
-    }
-
-    private GeoLocation readGeoLocation(InputStream stream) throws ImageProcessingException, IOException {
-        Metadata metadata = ImageMetadataReader.readMetadata(stream);
-        GpsDirectory gpsDirectory = metadata.getFirstDirectoryOfType(GpsDirectory.class);
-        if (gpsDirectory != null && gpsDirectory.containsTag(GpsDirectory.TAG_LATITUDE)) {
-            return gpsDirectory.getGeoLocation();
-        }
-        return null;
     }
 
     @Transactional(readOnly = true)
@@ -438,10 +441,18 @@ public class PhotoService {
 
                 if (!hasRecord) {
                     var photo = new Photo();
+                    try {
+                        var metadata = ImageMetadata.read(bytes);
+                        photo.setTakenAt(metadata.takenAt());
+                        photo.setMetadataJson(metadata.json());
+                    } catch (ImageProcessingException | IOException e) {
+                        log.warn("Could not read metadata of storage key {}", key, e);
+                    }
                     photo.setOriginalFilename(key);
                     photo.setInternalFilename(key);
                     photo.setContentType(originalObject.contentType());
                     photo.setSizeBytes(originalObject.contentLength());
+                    photo.setSha256(sha256(bytes));
                     photo.setCategory(defaultCategory);
                     photoRepository.save(photo);
                     createdCount++;
@@ -497,6 +508,14 @@ public class PhotoService {
         }
 
         return result;
+    }
+
+    static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
     }
 
     private BigDecimal parseCoordinate(String value) {

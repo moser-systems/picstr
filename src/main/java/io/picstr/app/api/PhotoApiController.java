@@ -55,7 +55,9 @@ public class PhotoApiController {
 
     @GetMapping
     @Operation(summary = "List or search active photos, newest first",
-            description = "Without criteria all active photos are returned. q matches filename, description, category and tag names.")
+            description = "Without criteria all active photos are returned. q matches filename, description, category and tag names. "
+                    + "year, month (1-12) and day narrow by capture date (upload date for photos without one); "
+                    + "month needs year, day needs month.")
     public PageDto<PhotoDto> list(@ModelAttribute PhotoSearchForm search,
                                   @RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "20") int size) {
@@ -85,6 +87,15 @@ public class PhotoApiController {
     @Operation(summary = "Download the stored original")
     public ResponseEntity<InputStreamResource> file(@PathVariable Long id) {
         return stream(photoService.getAny(id), Photo::getInternalFilename);
+    }
+
+    @GetMapping(value = "/{id}/metadata", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "All metadata read from the uploaded file (EXIF, XMP, ...)",
+            description = "JSON object of metadata directories, each mapping tag names to their descriptions; "
+                    + "{} if the file had none or the photo was uploaded before metadata was kept.")
+    public String metadata(@PathVariable Long id) {
+        var json = photoService.getAny(id).getMetadataJson();
+        return json == null ? "{}" : json;
     }
 
     @GetMapping("/{id}/thumbnail")

@@ -2,6 +2,7 @@ package io.picstr.app.api;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 
@@ -31,16 +32,16 @@ public final class ApiDtos {
 
     public record PhotoDto(Long id, String originalFilename, String description, String contentType, long sizeBytes,
                            BigDecimal latitude, BigDecimal longitude, CategoryDto category, List<TagDto> tags,
-                           Instant uploadedAt, Instant archivedAt, boolean archived, ProcessingStatus status,
-                           String fileUrl, String thumbnailUrl) {
+                           LocalDateTime takenAt, Instant uploadedAt, Instant archivedAt, boolean archived,
+                           ProcessingStatus status, String fileUrl, String thumbnailUrl, String metadataUrl) {
         static PhotoDto of(Photo photo) {
             var base = "/api/v1/photos/" + photo.getId();
             return new PhotoDto(photo.getId(), photo.getOriginalFilename(), photo.getDescription(),
                     photo.getContentType(), photo.getSizeBytes(), photo.getLatitude(), photo.getLongitude(),
                     CategoryDto.of(photo.getCategory()),
                     photo.getTags().stream().sorted(Comparator.comparing(Tag::getName)).map(TagDto::of).toList(),
-                    photo.getUploadedAt(), photo.getDeleteDate(), photo.getDeleteDate() != null,
-                    photo.getProcessingStatus(), base + "/file", base + "/thumbnail");
+                    photo.getTakenAt(), photo.getUploadedAt(), photo.getDeleteDate(), photo.getDeleteDate() != null,
+                    photo.getProcessingStatus(), base + "/file", base + "/thumbnail", base + "/metadata");
         }
     }
 

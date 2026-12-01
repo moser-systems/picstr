@@ -24,6 +24,21 @@ class FormattersTest {
     }
 
     @Test
+    void metadata_parsesDirectoriesAndToleratesMissingOrBrokenJson() {
+        assertThat(fmt.metadata("{\"Exif IFD0\":{\"Make\":\"Apple\"}}"))
+                .containsEntry("Exif IFD0", java.util.Map.of("Make", "Apple"));
+        assertThat(fmt.metadata(null)).isEmpty();
+        assertThat(fmt.metadata("not json")).isEmpty();
+    }
+
+    @Test
+    void monthName_usesTheCurrentLocale() {
+        assertThat(fmt.monthName(1)).isEqualTo("January");
+        LocaleContextHolder.setLocale(Locale.GERMAN);
+        assertThat(fmt.monthName(3)).isEqualTo("März");
+    }
+
+    @Test
     void bytes_formatsWithBinaryUnits() {
         assertThat(fmt.bytes(0)).isEqualTo("0 B");
         assertThat(fmt.bytes(1023)).isEqualTo("1023 B");

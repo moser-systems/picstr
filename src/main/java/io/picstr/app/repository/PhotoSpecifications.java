@@ -1,6 +1,11 @@
 package io.picstr.app.repository;
 
 import java.math.BigDecimal;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -38,6 +43,9 @@ public final class PhotoSpecifications {
         if (search.hasArea()) {
             specs.add(inArea(search.getNorth(), search.getSouth(), search.getEast(), search.getWest()));
         }
+        if (search.hasDate()) {
+            specs.add(takenIn(search.getYear(), search.getMonth(), search.getDay()));
+        }
         if (search.isLocated()) {
             specs.add((root, query, cb) ->
                     cb.and(cb.isNotNull(root.get("latitude")), cb.isNotNull(root.get("longitude"))));
@@ -73,6 +81,32 @@ public final class PhotoSpecifications {
                     ? cb.between(longitude, minLon, maxLon)
                     : cb.or(cb.greaterThanOrEqualTo(longitude, minLon), cb.lessThanOrEqualTo(longitude, maxLon));
             return cb.and(inLatitude, inLongitude);
+        };
+    }
+
+    /** Capture date in the given year/month/day; photos without one are matched by upload date instead. */
+    private static Specification<Photo> takenIn(Integer year, Integer month, Integer day) {
+        if (year == null || (day != null && month == null)) {
+            throw new IllegalArgumentException("Invalid date: a month needs a year, a day needs a month");
+        }
+        LocalDate from;
+        try {
+            from = LocalDate.of(year, month == null ? 1 : month, day == null ? 1 : day);
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException("Invalid date: " + e.getMessage(), e);
+        }
+        var to = day != null ? from.plusDays(1) : month != null ? from.plusMonths(1) : from.plusYears(1);
+        // Upload times are instants; their date is the one shown in the UI, i.e. in the server's time zone
+        var zone = ZoneId.systemDefault();
+        return (root, query, cb) -> {
+            var takenAt = root.<LocalDateTime>get("takenAt");
+            var uploadedAt = root.<Instant>get("uploadedAt");
+            return cb.or(
+                    cb.and(cb.greaterThanOrEqualTo(takenAt, from.atStartOfDay()),
+                            cb.lessThan(takenAt, to.atStartOfDay())),
+                    cb.and(cb.isNull(takenAt),
+                            cb.greaterThanOrEqualTo(uploadedAt, from.atStartOfDay(zone).toInstant()),
+                            cb.lessThan(uploadedAt, to.atStartOfDay(zone).toInstant())));
         };
     }
 
