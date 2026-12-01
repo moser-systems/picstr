@@ -19,6 +19,9 @@
     <meta name="apple-mobile-web-app-title" content="PicStr">
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <!-- Sets data-bs-theme on <html> before first paint, so dark mode does not flash light -->
+    <script src="/vendor/tabler/js/tabler-theme.min.js"></script>
+    <link rel="preload" href="/vendor/inter/files/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/vendor/inter/inter.css">
     <link rel="stylesheet" href="/vendor/tabler/css/tabler.min.css">
     <link rel="stylesheet" href="/vendor/tabler/css/tabler-themes.min.css">
@@ -43,7 +46,6 @@
     </style>
 </head>
 <body class="antialiased">
-<script src="/vendor/tabler/js/tabler-theme.min.js"></script>
 <div class="wrapper">
     <header class="navbar navbar-expand-md sticky-top d-print-none">
         <div class="container-xl">
