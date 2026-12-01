@@ -94,7 +94,7 @@ Flyway migrations are located in `src/main/resources/db/migration/{vendor}/`.
 | Persistence | Spring Data JPA + Hibernate |
 | Database migrations | Flyway 12 |
 | Templates | Thymeleaf + Thymeleaf Layout Dialect |
-| Frontend assets | Tabler UI 1.6, htmx, Tom Select, Leaflet, Inter font (built via Node/npm) |
+| Frontend assets | Tabler UI 1.7, htmx, Tom Select, Leaflet, Inter font (built via Node/npm) |
 | Thumbnail engine | GraphicsMagick (via im4java) |
 | S3 client | AWS SDK v2 |
 | FTP client | Apache Commons Net |

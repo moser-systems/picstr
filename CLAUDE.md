@@ -62,6 +62,6 @@ Most tests are plain JUnit 5 + Mockito unit tests (`@ExtendWith(MockitoExtension
 
 ## Frontend assets
 
-Vendor assets (Tabler, tom-select, Leaflet, htmx, hyperscript, Inter font) come from npm and are copied into `src/main/resources/static/vendor/` by `build.mjs`; the copies are committed, so re-run `npm run build` and commit the result after changing `package.json`. Pages must not load anything from third-party hosts (map tiles excepted). Templates use Tabler 1.6 class names (`.form-text`, `.badge-list`); dark mode comes from `tabler-theme.js`, so use Tabler colour tokens instead of hard-coded colours. View helpers live in `io.picstr.app.view` (e.g. `${@fmt.bytes(...)}`).
+Vendor assets (Tabler, tom-select, Leaflet, htmx, hyperscript, Inter font) come from npm and are copied into `src/main/resources/static/vendor/` by `build.mjs`; the copies are committed, so re-run `npm run build` and commit the result after changing `package.json`. Pages must not load anything from third-party hosts (map tiles excepted). Templates use Tabler 1.7 class names (`.form-text`, `.badge-list`); dark mode comes from `tabler-theme.js`, so use Tabler colour tokens instead of hard-coded colours. View helpers live in `io.picstr.app.view` (e.g. `${@fmt.bytes(...)}`).
 
 See `docs/SPEC.md` for requirement IDs (`FR-*`, `NFR-*`) and the known-issues list.
