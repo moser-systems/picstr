@@ -7,6 +7,9 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="shortcut icon" href="/favicon.ico">
     <link rel="manifest" href="/site.webmanifest">
+    <!-- Sets data-bs-theme on <html> before first paint, so dark mode does not flash light -->
+    <script src="/vendor/tabler/js/tabler-theme.min.js"></script>
+    <link rel="preload" href="/vendor/inter/files/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/vendor/inter/inter.css">
     <link rel="stylesheet" href="/vendor/tabler/css/tabler.min.css">
     <link rel="stylesheet" href="/vendor/tabler/css/tabler-themes.min.css">
@@ -17,7 +20,6 @@
     </style>
 </head>
 <body class="d-flex flex-column antialiased">
-<script src="/vendor/tabler/js/tabler-theme.min.js"></script>
 <div class="page page-center">
     <div class="container container-tight py-4">
         <div class="text-center mb-4">
