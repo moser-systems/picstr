@@ -277,7 +277,7 @@ Exactly one implementation of each interface must be active, or the application 
 | Framework | Spring Boot 4.1 (Web MVC, Security, OAuth2 Client, Data JPA, Validation, Actuator) |
 | Persistence | Hibernate; Flyway 12 migrations |
 | Views | Thymeleaf + Thymeleaf Layout Dialect |
-| Frontend | Tabler UI 1.6, htmx, hyperscript, Tom Select, Leaflet, Inter (self-hosted) |
+| Frontend | Tabler UI 1.7, htmx, hyperscript, Tom Select, Leaflet, Inter (self-hosted) |
 | Image processing | im4java → GraphicsMagick; metadata-extractor (EXIF/GPS) |
 | Storage clients | AWS SDK v2 (S3), Apache Commons Net (FTP) |
 | Feed | ROME |
