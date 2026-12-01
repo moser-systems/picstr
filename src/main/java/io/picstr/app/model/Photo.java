@@ -2,6 +2,7 @@ package io.picstr.app.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -22,6 +23,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import lombok.Getter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Setter;
 
 @Getter
@@ -49,6 +52,10 @@ public class Photo {
     @Column(nullable = false)
     private long sizeBytes;
 
+    /** SHA-256 (hex) of the file as uploaded; null for photos stored before it was recorded. */
+    @Column(length = 64)
+    private String sha256;
+
     @Column(length = 1000)
     private String description;
 
@@ -72,6 +79,15 @@ public class Photo {
 
     @Column(nullable = false)
     private Instant uploadedAt;
+
+    /** EXIF DateTimeOriginal as the camera's local time (EXIF stores no time zone); null if unknown. */
+    @Column(name = "taken_at")
+    private LocalDateTime takenAt;
+
+    /** All metadata of the uploaded file as JSON: {"directory": {"tag": "description"}}; null if unknown. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "metadata_json")
+    private String metadataJson;
 
     @Column(name = "delete_date")
     private Instant deleteDate;

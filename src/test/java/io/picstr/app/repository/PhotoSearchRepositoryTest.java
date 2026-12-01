@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Set;
 
 import io.picstr.app.form.PhotoSearchForm;
@@ -126,6 +129,69 @@ class PhotoSearchRepositoryTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("Invalid map area");
         assertThatThrownBy(() -> filenames(area(95, 0, 0, 0))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> filenames(area(10, 0, 181, 0))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void dateMatchesCaptureDateAndFallsBackToUploadDate() {
+        var uploadedLater = Instant.parse("2025-03-01T12:00:00Z");
+        dated("taken-may-17.jpg", LocalDateTime.of(2024, 5, 17, 23, 59), uploadedLater);
+        dated("taken-june-1.jpg", LocalDateTime.of(2024, 6, 1, 0, 0), uploadedLater);
+        dated("uploaded-may-20.jpg", null,
+                LocalDate.of(2024, 5, 20).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant());
+        entityManager.flush();
+
+        assertThat(filenames(date(2024, null, null)))
+                .containsExactly("taken-june-1.jpg", "taken-may-17.jpg", "uploaded-may-20.jpg");
+        assertThat(filenames(date(2024, 5, null))).containsExactly("taken-may-17.jpg", "uploaded-may-20.jpg");
+        assertThat(filenames(date(2024, 5, 17))).containsExactly("taken-may-17.jpg");
+        assertThat(filenames(date(2024, 6, 1))).containsExactly("taken-june-1.jpg");
+        // The capture date wins over the upload date
+        assertThat(filenames(date(2025, 3, null))).isEmpty();
+    }
+
+    @Test
+    void incompleteOrImpossibleDateIsRejected() {
+        assertThat(date(null, 5, null).isEmpty()).isFalse();
+        assertThatThrownBy(() -> filenames(date(null, 5, null)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("Invalid date");
+        assertThatThrownBy(() -> filenames(date(2024, null, 3))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> filenames(date(2023, 2, 29))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> filenames(date(2024, 13, null))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void metadataJsonAndHashAreStored() {
+        var photo = dated("exif.jpg", LocalDateTime.of(2024, 5, 17, 14, 30), Instant.now());
+        photo.setMetadataJson("{\"Exif SubIFD\":{\"Date/Time Original\":\"2024:05:17 14:30:00\"}}");
+        photo.setSha256("a".repeat(64));
+        entityManager.flush();
+        entityManager.clear();
+
+        var reloaded = photoRepository.findFirstBySha256("a".repeat(64)).orElseThrow();
+        assertThat(reloaded.getOriginalFilename()).isEqualTo("exif.jpg");
+        assertThat(reloaded.getTakenAt()).isEqualTo(LocalDateTime.of(2024, 5, 17, 14, 30));
+        assertThat(reloaded.getMetadataJson()).contains("\"Date/Time Original\"").contains("2024:05:17 14:30:00");
+        assertThat(photoRepository.findFirstBySha256("b".repeat(64))).isEmpty();
+    }
+
+    private Photo dated(String filename, LocalDateTime takenAt, Instant uploadedAt) {
+        var photo = new Photo();
+        photo.setOriginalFilename(filename);
+        photo.setInternalFilename(filename + "-" + System.nanoTime());
+        photo.setContentType("image/jpeg");
+        photo.setSizeBytes(1);
+        photo.setCategory(places);
+        photo.setTakenAt(takenAt);
+        photo.setUploadedAt(uploadedAt);
+        return entityManager.persist(photo);
+    }
+
+    private static PhotoSearchForm date(Integer year, Integer month, Integer day) {
+        var search = new PhotoSearchForm();
+        search.setYear(year);
+        search.setMonth(month);
+        search.setDay(day);
+        return search;
     }
 
     private static PhotoSearchForm area(double north, double south, double east, double west) {

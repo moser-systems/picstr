@@ -47,6 +47,27 @@
                     </div>
                 </div>
 
+                <div class="row g-2 mt-1">
+                    <div class="col-4 col-lg-2">
+                        <label class="form-label" for="search-year" th:text="#{label.search.year}">Year</label>
+                        <input id="search-year" type="number" class="form-control" min="1" max="9999" th:field="*{year}">
+                    </div>
+                    <div class="col-4 col-lg-2">
+                        <label class="form-label" for="search-month" th:text="#{label.search.month}">Month</label>
+                        <select id="search-month" class="form-select" th:field="*{month}">
+                            <option value="" th:text="#{label.search.anyMonth}">Any month</option>
+                            <option th:each="m : ${#numbers.sequence(1, 12)}" th:value="${m}" th:text="${@fmt.monthName(m)}">January</option>
+                        </select>
+                    </div>
+                    <div class="col-4 col-lg-2">
+                        <label class="form-label" for="search-day" th:text="#{label.search.day}">Day</label>
+                        <input id="search-day" type="number" class="form-control" min="1" max="31" th:field="*{day}">
+                    </div>
+                    <div class="col-12 col-lg-6 d-flex align-items-end">
+                        <div class="form-text" th:text="#{label.search.dateHint}">Matches the capture date, or the upload date for photos without one.</div>
+                    </div>
+                </div>
+
                 <input type="hidden" th:field="*{north}">
                 <input type="hidden" th:field="*{south}">
                 <input type="hidden" th:field="*{east}">

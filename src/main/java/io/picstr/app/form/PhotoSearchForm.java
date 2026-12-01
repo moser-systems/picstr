@@ -30,12 +30,24 @@ public class PhotoSearchForm {
     private Double east;
     private Double west;
 
+    /**
+     * Capture date (upload date for photos without one): a year, a month of a year, or a day of a month.
+     * Month needs year and day needs month.
+     */
+    private Integer year;
+    private Integer month;
+    private Integer day;
+
+    public boolean hasDate() {
+        return year != null || month != null || day != null;
+    }
+
     public boolean hasArea() {
         return north != null && south != null && east != null && west != null;
     }
 
     public boolean isEmpty() {
         return !StringUtils.hasText(q) && !StringUtils.hasText(category) && !StringUtils.hasText(tag) && !located
-                && !hasArea();
+                && !hasArea() && !hasDate();
     }
 }

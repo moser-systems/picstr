@@ -105,7 +105,9 @@ All authenticated users have the same permissions (see [§9](#9-security)).
 | FR-UPL-09 | A category is required. It must already exist and is resolved by ID or name. |
 | FR-UPL-10 | Tags are optional, at most 5 (checked in the browser and on the server). The tag picker (Tom Select) allows creating new tags on the fly. Tag names that don't exist yet are created on the server automatically (2 to 100 characters, FR-TAX-02). Category and tags are checked before anything is written to storage. |
 | FR-UPL-11 | The description is optional, at most 1000 characters. |
-| FR-UPL-13 | Uploads are processed in the background: the request only validates, reads EXIF GPS, stores the original and saves the photo with status `PROCESSING`. After the transaction commits, a worker pool (`APP_PHOTO_PROCESSING_THREADS`, default 2) converts HEIC and creates the thumbnail, then sets `READY`, or `FAILED` on errors (the original is kept as uploaded; a converted copy is removed). Photos still `PROCESSING` at startup are processed again. Failed photos can be retried from the detail page ("Retry processing"), with the bulk action `retry`, or via `POST /api/v1/photos/{id}/retry`; only `FAILED` photos are requeued. Cards and archive rows show "Processing…"/"Processing failed" instead of the thumbnail, the detail page shows a notice (processing cards and the notice poll every 3 s and update themselves when the photo is done), the API reports `status`, and the gallery map only shows `READY` photos. |
+| FR-UPL-13 | Uploads are processed in the background: the request only validates, rejects duplicates (FR-UPL-15), reads the metadata (FR-UPL-07, FR-UPL-14), stores the original and saves the photo with status `PROCESSING`. After the transaction commits, a worker pool (`APP_PHOTO_PROCESSING_THREADS`, default 2) converts HEIC and creates the thumbnail, then sets `READY`, or `FAILED` on errors (the original is kept as uploaded; a converted copy is removed). Photos still `PROCESSING` at startup are processed again. Failed photos can be retried from the detail page ("Retry processing"), with the bulk action `retry`, or via `POST /api/v1/photos/{id}/retry`; only `FAILED` photos are requeued. Cards and archive rows show "Processing…"/"Processing failed" instead of the thumbnail, the detail page shows a notice (processing cards and the notice poll every 3 s and update themselves when the photo is done), the API reports `status`, and the gallery map only shows `READY` photos. |
+| FR-UPL-14 | The metadata of each uploaded file is kept: the capture time from EXIF `DateTimeOriginal` (`taken_at`, the camera's local time, as EXIF stores no time zone) and every metadata tag (EXIF, XMP, JFIF, …) as JSON `{"directory": {"tag": "description"}}` (`metadata_json`). Files without these simply have none; photos uploaded before this was added have none either. |
+| FR-UPL-15 | A file whose SHA-256 matches an already stored photo (active or archived) is not stored again: it is reported like a failed file of the upload ("Already uploaded as photo #12 (archived)"), nothing is written to storage, and the other files of the upload go through. The hash is of the file as uploaded (before HEIC conversion); photos stored before this was added have no hash and are not detected. |
 | FR-UPL-12 | Category, tags, description and coordinates apply to every photo of an upload. Each photo is stored in its own transaction, so a failing file doesn't undo the others. If at least one photo was stored, the browser is redirected back to the upload form (POST/Redirect/GET) with a success message and, if some files failed, a warning naming them; category and tags stay selected. If every file fails, the form is shown again with the errors. |
 
 ### 3.2 Gallery (GAL)
@@ -117,7 +119,7 @@ All authenticated users have the same permissions (see [§9](#9-security)).
 | FR-GAL-03 | Every paginated view clamps `page` to ≥ 0 and `size` to 1…100. Page links keep the other query parameters and are only shown when there is more than one page. |
 | FR-GAL-04 | `/photos/by-category/{name}` filters by category name, case-insensitive (default page size 12). |
 | FR-GAL-05 | `/photos/by-tag/{name}` filters by tag name, case-insensitive (default page size 12). |
-| FR-GAL-07 | `/photos/search` finds active photos by free text (filename, description, category name and tag names; case-insensitive substring, `%`/`_` matched literally), optionally narrowed by category, tag, "only with location" and a map area (`north`, `south`, `east`, `west` in degrees; `west` > `east` crosses the antimeridian). The area is picked on a small map in the search form ("Use visible map area") or with "Search this area" on the gallery map; an invalid area shows an error (400 in the API). Results are newest first, paginated (default 12) and shown in the gallery grid with the number of matches. Without any criterion only the search form is shown. A search box in the navbar searches by text. |
+| FR-GAL-07 | `/photos/search` finds active photos by free text (filename, description, category name and tag names; case-insensitive substring, `%`/`_` matched literally), optionally narrowed by category, tag, "only with location", a capture date (`year`, `month`, `day`: a year, a month of a year or a single day; photos without a capture time are matched by upload date in the server's time zone; a month without a year, a day without a month or an impossible date shows an error, 400 in the API) and a map area (`north`, `south`, `east`, `west` in degrees; `west` > `east` crosses the antimeridian). The area is picked on a small map in the search form ("Use visible map area") or with "Search this area" on the gallery map; an invalid area shows an error (400 in the API). Results are newest first, paginated (default 12) and shown in the gallery grid with the number of matches. Without any criterion only the search form is shown. A search box in the navbar searches by text. |
 | FR-GAL-08 | Gallery cards (home, gallery, filters, search) and archive rows have a checkbox. While photos are selected, a sticky action bar shows the count, "select all"/"clear" and the bulk actions: archive (with confirmation), set category, add tags, remove tags; in the archive: restore. Actions run on at most 100 photos in one transaction (`POST /photos/bulk`) and return to the page they came from (local paths only) with a result message. Adding tags skips photos that would exceed 5 tags and says how many were skipped; new tag names follow FR-TAX-02. Archive, category and tag actions only change active photos; restore only archived ones. |
 | FR-GAL-06 | Photos are shown as cards in a responsive grid (1/2/3/4 columns by breakpoint), each with a square thumbnail, a category badge in the category's colour and light tag badges in the tags' colours. Badges link to the matching filter view. |
 
@@ -125,7 +127,7 @@ All authenticated users have the same permissions (see [§9](#9-security)).
 
 | ID | Requirement |
 |---|---|
-| FR-DET-01 | `/photos/{id}` shows the photo with its metadata: original filename, content type, size, upload time, category, tags, description, coordinates. |
+| FR-DET-01 | `/photos/{id}` shows the photo with its metadata: original filename, content type, size, capture time (if known), upload time, category, tags, description, coordinates, and a "Metadata" card listing every tag read from the file, grouped by directory and collapsed (FR-UPL-14). |
 | FR-DET-02 | The original can be downloaded under its original filename. |
 | FR-DET-03 | If both coordinates are set, a Leaflet map with OpenStreetMap tiles (zoom 15, one marker) shows the location. |
 | FR-DET-06 | `/photos/map` shows every active geotagged photo on one Leaflet/OpenStreetMap map. Nearby photos are clustered (`leaflet.markercluster`), the view fits all markers, and a marker's popup shows the thumbnail and filename linking to the detail page. Markers come from `GET /photos/map/markers` (JSON: id, latitude, longitude, title, thumbnailUrl). |
@@ -178,7 +180,7 @@ Categories and tags behave the same unless noted.
 |---|---|
 | FR-JOB-01 | **Archive purge** permanently deletes archived photos whose `delete_date` is older than `app.photo.archive.retention-days` (default 30). For each photo it removes the thumbnail and original from storage, then deletes the record (including its tag links). A photo that fails is logged and retried on the next run; the others still go through. Default schedule: daily at 03:00. It is always on. |
 | FR-JOB-02 | **Missing-files detection** archives every active photo whose original or thumbnail no longer exists in storage. It only checks for existence (`StorageService.exists`) and doesn't download files. Default schedule: daily at 04:00. It can be disabled. Photos that are not `READY` are skipped. |
-| FR-JOB-03 | **Storage reconciliation** walks every key in storage. For each original with no database record, it creates a photo in category `other`. For each original without a thumbnail, it generates one. Default schedule: daily at 04:15. It can be disabled. Keys whose photo is not `READY` are left to background processing. |
+| FR-JOB-03 | **Storage reconciliation** walks every key in storage. For each original with no database record, it creates a photo in category `other`, with hash, capture time and metadata read from the stored file. For each original without a thumbnail, it generates one. Default schedule: daily at 04:15. It can be disabled. Keys whose photo is not `READY` are left to background processing. |
 | FR-JOB-04 | Every schedule is a configurable Spring cron expression (see [§10](#10-configuration--deployment)). |
 
 ---
@@ -301,7 +303,9 @@ sequenceDiagram
     loop each image
         C->>P: upload(image, form)
         P->>P: check image/*, resolve category and tags, parse coordinates
-        P->>P: read bytes, extract EXIF GPS (overrides form lat/long)
+        P->>R: findFirstBySha256(hash of bytes)
+        Note over P,R: same file already stored: rejected, nothing written
+        P->>P: read metadata: EXIF GPS (overrides form lat/long), capture time, all tags as JSON
         P->>S: upload("<uuid><ext>") as uploaded
         P->>R: save(Photo, status PROCESSING)
         P-->>W: PhotoUploadedEvent (after commit)
@@ -354,11 +358,14 @@ erDiagram
         VARCHAR(255) internal_filename UK
         VARCHAR(100) content_type
         BIGINT size_bytes
+        VARCHAR(64) sha256 "NULL = not recorded"
         VARCHAR(1000) description
         DECIMAL latitude "10,7"
         DECIMAL longitude "10,7"
         BIGINT category_id FK
         TIMESTAMP uploaded_at
+        TIMESTAMP taken_at "camera local time, NULL = unknown"
+        JSON metadata_json "NULL = none"
         TIMESTAMP delete_date "NULL = active"
         VARCHAR(20) processing_status "PROCESSING, READY, FAILED"
     }
@@ -371,17 +378,19 @@ erDiagram
 | Table | Notes |
 |---|---|
 | `categories`, `tags` | `name` is NOT NULL and UNIQUE; the application also stores it lower-cased. `color` is NOT NULL. |
-| `photos` | Everything except `description`, `latitude`, `longitude` and `delete_date` is NOT NULL. `internal_filename` is unique and is the storage key of the original. `uploaded_at` is set when the record is first saved. `processing_status` (`PROCESSING`, `READY`, `FAILED`, default `READY`) tracks background processing (V2 migration). |
+| `photos` | Everything except `description`, `latitude`, `longitude`, `delete_date`, `taken_at`, `metadata_json` and `sha256` is NOT NULL. `internal_filename` is unique and is the storage key of the original. `uploaded_at` is set when the record is first saved. `processing_status` (`PROCESSING`, `READY`, `FAILED`, default `READY`) tracks background processing (V2 migration). `taken_at` and `metadata_json` hold the file's capture time and metadata (V3, FR-UPL-14); `sha256` is the hash of the uploaded file, used to reject duplicates (V4, FR-UPL-15). |
 | `photo_tags` | Many-to-many join table with a composite primary key. |
 
 - Foreign keys have no `ON DELETE` actions, which is what prevents deleting a category or tag that is still in use (FR-TAX-05).
-- The only indexes are those created by primary keys, unique constraints and foreign keys.
+- Apart from those created by primary keys, unique constraints and foreign keys, the only index is `idx_photos_sha256`.
 - `Photo` loads its category and tags eagerly.
 
 ### Migrations
 
 - Location: `src/main/resources/db/migration/{h2,mariadb,postgresql}/`, chosen by Flyway's `{vendor}` placeholder. Flyway's history table is `migrations`.
 - `V2__photo_processing_status.sql` adds `photos.processing_status` (identical SQL for all three).
+- `V3__photo_metadata.sql` adds `photos.taken_at` and `photos.metadata_json`. Types differ: `taken_at` is `DATETIME` on MariaDB (no time zone conversion, dates before 1970) and `TIMESTAMP` elsewhere; `metadata_json` is `JSON` on H2 and MariaDB and `JSONB` on PostgreSQL (mapped with `@JdbcTypeCode(SqlTypes.JSON)`).
+- `V4__photo_sha256.sql` adds `photos.sha256` and its index (identical SQL for all three).
 - The three V1 scripts differ only in how IDs are generated (`AUTO_INCREMENT`, `GENERATED BY DEFAULT AS IDENTITY`, `BIGSERIAL`).
 - **Rule:** every schema change needs a migration in all three directories. Tests run on H2 in MariaDB mode with `ddl-auto=validate`, so the entities must match the H2 schema.
 
@@ -453,11 +462,12 @@ All paths below `/api/v1`; see `/api-docs/ui` for the full schema.
 
 | Method | Path | Result |
 |---|---|---|
-| GET | `/photos?q&category&tag&located&north&south&east&west&page&size` | Page of active photos (default size 20, max 100) |
+| GET | `/photos?q&category&tag&located&year&month&day&north&south&east&west&page&size` | Page of active photos (default size 20, max 100) |
 | GET | `/photos/archived?page&size` | Page of archived photos |
 | GET | `/photos/locations` | Markers of all active geotagged photos |
 | GET | `/photos/{id}` | Photo (active or archived; `archived` flag) |
 | GET | `/photos/{id}/file`, `/photos/{id}/thumbnail` | Original or JPEG thumbnail, also for archived photos |
+| GET | `/photos/{id}/metadata` | All metadata read from the file as JSON (`{}` if none); the photo itself carries `takenAt` |
 | POST | `/photos` (multipart) | Upload: 201 with `created` and `failed` lists, 400 if nothing was stored |
 | PUT | `/photos/{id}` (JSON) | Replace metadata (fields as `PhotoUpdateForm`) |
 | POST | `/photos/{id}/archive`, `/photos/{id}/restore` | 204 |

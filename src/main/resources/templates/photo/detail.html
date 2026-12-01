@@ -133,12 +133,34 @@
                             </tr>
                             <tr><th th:text="#{label.latitude}">Latitude</th><td th:text="${photo.latitude}">—</td></tr>
                             <tr><th th:text="#{label.longitude}">Longitude</th><td th:text="${photo.longitude}">—</td></tr>
+                            <tr th:if="${photo.takenAt != null}"><th th:text="#{label.photo.takenAt}">Taken at</th><td th:text="${#temporals.format(photo.takenAt, 'dd.MM.yyyy HH:mm')}">01.01.2026 00:00</td></tr>
                             <tr><th th:text="#{label.photo.uploadedAt}">Uploaded At</th><td th:text="${#temporals.format(photo.uploadedAt, 'dd.MM.yyyy HH:mm')}">01.01.2026 00:00</td></tr>
                             <tr th:if="${photo.deleteDate != null}"><th th:text="#{label.photo.deletedAt}">Archived at</th><td th:text="${#temporals.format(photo.deleteDate, 'dd.MM.yyyy HH:mm')}">01.01.2026 00:00</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
+
+                <th:block th:with="metadata=${@fmt.metadata(photo.metadataJson)}">
+                    <div class="card mt-3" th:unless="${metadata.isEmpty()}">
+                        <div class="card-header">
+                            <h3 class="card-title" th:text="#{label.photo.metadata}">Metadata</h3>
+                        </div>
+                        <div class="card-body">
+                            <details th:each="directory : ${metadata}" class="mb-2">
+                                <summary th:text="|${directory.key} (${directory.value.size()})|">Exif IFD0 (12)</summary>
+                                <table class="table table-sm mt-2 mb-0">
+                                    <tbody>
+                                    <tr th:each="tag : ${directory.value}">
+                                        <th class="w-40 fw-normal text-secondary" th:text="${tag.key}">Make</th>
+                                        <td class="text-break" th:text="${tag.value}">Apple</td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </details>
+                        </div>
+                    </div>
+                </th:block>
 
                 <div class="card mt-3" th:if="${photo.latitude != null and photo.longitude != null}">
                     <div class="card-header">
