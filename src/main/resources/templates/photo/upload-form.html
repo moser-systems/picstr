@@ -20,8 +20,30 @@
                 <form th:action="@{/photos/upload}" th:object="${uploadForm}" method="post" enctype="multipart/form-data">
                     <div class="mb-3">
                         <label class="form-label" for="image" th:text="#{label.image}">Image</label>
-                        <input id="image" type="file" class="form-control"
-                               th:field="*{image}" accept="image/*" capture="environment" required>
+                        <!-- Tabler dropzone in form mode: no data-bs-url, so the chosen file is
+                             written back to the input and sent with the normal form submit.
+                             max-size matches spring.servlet.multipart.max-file-size (20MB). -->
+                        <div id="image-dropzone" class="dropzone" data-bs-toggle="dropzone"
+                             data-bs-max-size="20971520"
+                             th:attr="data-bs-text-remove=#{msg.dropzone.remove},
+                                      data-bs-text-invalid-type=#{msg.dropzone.invalidType},
+                                      data-bs-text-too-large=#{msg.dropzone.tooLarge}">
+                            <label class="dropzone-area">
+                                <input id="image" type="file" class="dropzone-input"
+                                       th:field="*{image}" accept="image/*" capture="environment" required>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-lg icon-tabler icons-tabler-outline icon-tabler-photo-up" aria-hidden="true">
+                                    <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+                                    <path d="M15 8h.01"/>
+                                    <path d="M12.5 21h-6.5a3 3 0 0 1 -3 -3v-12a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v6.5"/>
+                                    <path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l3.5 3.5"/>
+                                    <path d="M14 14l1 -1c.679 -.653 1.473 -.829 2.214 -.526"/>
+                                    <path d="M19 22v-6"/>
+                                    <path d="M22 19l-3 -3l-3 3"/>
+                                </svg>
+                                <span class="dropzone-title" th:text="#{msg.dropzone.title}">Drop a photo here or click to choose</span>
+                                <span class="dropzone-hint" th:text="#{msg.dropzone.hint}">Images only, up to 20 MB.</span>
+                            </label>
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -92,6 +114,21 @@
         function error() {
             alert("Sorry, no position available.");
         }
+        // Show a thumbnail of the chosen photo instead of the generic file icon
+        document.getElementById('image-dropzone').addEventListener('added.bs.dropzone', function (event) {
+            const icon = this.querySelector('.dropzone-item:last-child .file-icon');
+            if (!icon) {
+                return;
+            }
+            const url = URL.createObjectURL(event.file);
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = '';
+            img.className = 'avatar avatar-md object-cover';
+            img.addEventListener('load', () => URL.revokeObjectURL(url));
+            img.addEventListener('error', () => URL.revokeObjectURL(url));
+            icon.replaceWith(img);
+        });
         new TomSelect('#tags', {
             create: true,
             createOnBlur: true,

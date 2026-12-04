@@ -274,6 +274,12 @@
         url.searchParams.set('lang', lang);
         window.location.href = url.toString();
     }
+    // tabler.min.js runs in <head>, before the body exists, so its data-API plugins
+    // (e.g. data-bs-toggle="dropzone") are started here: on first load and after
+    // every htmx swap (hx-boost navigation).
+    htmx.onLoad(function (element) {
+        window.tabler.init(element);
+    });
 </script>
 </body>
 </html>
