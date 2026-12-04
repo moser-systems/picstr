@@ -31,12 +31,14 @@
         </div>
     </div>
 
-    <div class="page-body" th:fragment="photoCards(photos, emptyMessage)">
-        <div class="alert alert-info" th:if="${#lists.isEmpty(photos)}">
-            <span th:if="${filterType == 'category'}" th:text="#{msg.photo.list.empty.category}">No photos found for this category.</span>
-            <span th:if="${filterType == 'tag'}" th:text="#{msg.photo.list.empty.tag}">No photos found for this tag.</span>
-            <span th:if="${filterType != 'category' and filterType != 'tag'}" th:text="${emptyMessage}">No photos found.</span>
-        </div>
+    <div class="page-body" th:fragment="photoCards(photos)">
+        <th:block th:if="${#lists.isEmpty(photos)}">
+            <th:block th:switch="${filterType}">
+                <th:block th:case="'category'"><div th:replace="~{fragments/empty :: empty('category', #{msg.empty.category.title}, #{msg.empty.category.subtitle}, '/photos', #{label.btn.showPhotos}, 'photo')}"></div></th:block>
+                <th:block th:case="'tag'"><div th:replace="~{fragments/empty :: empty('tags', #{msg.empty.tag.title}, #{msg.empty.tag.subtitle}, '/photos', #{label.btn.showPhotos}, 'photo')}"></div></th:block>
+                <th:block th:case="*"><div th:replace="~{fragments/empty :: empty('photo', #{msg.empty.photos.title}, #{msg.empty.photos.subtitle}, '/photos/upload', #{label.btn.upload}, 'upload')}"></div></th:block>
+            </th:block>
+        </th:block>
 
         <div class="row row-cards" th:if="${!#lists.isEmpty(photos)}">
             <div class="col-sm-6 col-lg-4 col-xl-3" th:each="photo : ${photos}">

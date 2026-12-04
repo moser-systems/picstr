@@ -25,9 +25,9 @@
     </div>
 
     <div class="page-body">
-        <div class="card" th:if="${#lists.isEmpty(categories)}">
-            <div class="card-body text-muted" th:text="#{msg.category.list.empty}">No categories yet.</div>
-        </div>
+        <th:block th:if="${#lists.isEmpty(categories)}">
+            <div th:replace="~{fragments/empty :: empty('category', #{msg.empty.categories.title}, #{msg.empty.categories.subtitle}, '/categories/new', #{label.btn.newCategory}, 'plus')}"></div>
+        </th:block>
 
         <div class="card" th:if="${!#lists.isEmpty(categories)}">
             <div class="table-responsive">
