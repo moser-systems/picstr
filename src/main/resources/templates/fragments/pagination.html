@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+    Pagination for a Spring Data Page.
+    page: the Page, size: page size. Links build on pageBaseUrl (PageLinksAdvice), so filters are kept.
+
+    Hidden when there is only one page. Shows the first and last page and the current page
+    +/- 1, with an ellipsis for the pages left out (at most 9 items, so it fits on a phone).
+    An ellipsis never stands for a single page: lo/hi widen the window to show that page instead.
+*/-->
+<nav th:fragment="pagination(page, size)"
+     th:if="${page != null and page.totalPages > 1}"
+     th:with="current=${page.number}, last=${page.totalPages - 1},
+              lo=${current == 3 ? 1 : current - 1},
+              hi=${current == last - 3 ? last - 1 : current + 1}"
+     class="mt-3"
+     th:aria-label="#{msg.pagination.label}">
+    <ul class="pagination flex-wrap m-0">
+        <li class="page-item" th:classappend="${page.first} ? 'disabled'">
+            <a class="page-link" th:if="${!page.first}"
+               th:href="@{|${pageBaseUrl}page=${current - 1}&size=${size}|}"
+               th:aria-label="#{msg.pagination.previous}">&laquo;</a>
+            <span class="page-link" th:if="${page.first}" aria-hidden="true">&laquo;</span>
+        </li>
+
+        <th:block th:each="p : ${#numbers.sequence(0, last)}"
+                  th:with="shown=${p == 0 or p == last or (p >= lo and p <= hi)},
+                           prevShown=${p - 1 == 0 or (p - 1 >= lo and p - 1 <= hi)}">
+            <li class="page-item"
+                th:if="${shown}"
+                th:classappend="${p == current} ? 'active'">
+                <a class="page-link"
+                   th:href="@{|${pageBaseUrl}page=${p}&size=${size}|}"
+                   th:attr="aria-current=${p == current} ? 'page'"
+                   th:text="${p + 1}">1</a>
+            </li>
+            <li class="page-item disabled" th:if="${!shown and prevShown}">
+                <span class="page-link" aria-hidden="true">&hellip;</span>
+            </li>
+        </th:block>
+
+        <li class="page-item" th:classappend="${page.last} ? 'disabled'">
+            <a class="page-link" th:if="${!page.last}"
+               th:href="@{|${pageBaseUrl}page=${current + 1}&size=${size}|}"
+               th:aria-label="#{msg.pagination.next}">&raquo;</a>
+            <span class="page-link" th:if="${page.last}" aria-hidden="true">&raquo;</span>
+        </li>
+    </ul>
+</nav>
+</body>
+</html>
