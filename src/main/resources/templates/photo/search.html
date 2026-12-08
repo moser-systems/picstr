@@ -148,6 +148,7 @@
     <div th:if="${pageData != null}">
         <p class="text-secondary mt-3" th:text="#{label.search.results(${pageData.totalElements})}">3 photos found</p>
         <div th:replace="~{photo/list :: photoCards(${photos}, #{msg.photo.search.empty})}"></div>
+        <nav th:replace="~{fragments/pagination :: pagination(${pageData}, ${pageSize})}"></nav>
     </div>
 </div>
 </html>
