@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 0.3.0-SNAPSHOT |
+| **Version** | 0.3.0 |
 | **Status** | As-built baseline, updated after the first improvement round |
 | **Date** | 2026-09-30 |
 
